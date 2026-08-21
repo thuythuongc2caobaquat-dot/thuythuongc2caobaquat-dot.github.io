@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lật mở bức tranh bí mật</title>
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --primary-hover: #4338ca;
+            --success-color: #10b981;
+            --danger-color: #ef4444;
+            --warning-color: #f59e0b;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-color: #1e293b;
+            --border-color: #cbd5e1;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 1000px;
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            color: var(--primary-color);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .instructions {
+            font-size: 1.1rem;
+            color: #64748b;
+        }
+
+        /* Control Bar */
+        .control-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px -1px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn-secondary { background-color: #64748b; }
+        .btn-secondary:hover { background-color: #475569; }
+        .btn-success { background-color: var(--success-color); }
+        .btn-success:hover { background-color: #059669; }
+        .btn-danger { background-color: var(--danger-color); }
+        .btn-danger:hover { background-color: #dc2626; }
+
+        /* Game Container */
+        .game-container {
+            position: relative;
+            width: 800px;
+            height: 500px;
+            max-width: 100%;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
+            background-color: #e2e8f0;
+        }
+
+        .secret-image-wrapper {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .secret-image-wrapper img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .grid-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: grid;
+            gap: 2px;
+            background-color: rgba(0,0,0,0.1);
+        }
+
+        .grid-cell {
+            background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.3s ease;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.2);
+        }
+
+        .grid-cell:hover {
+            filter: brightness(1.1);
+            transform: scale(0.98);
+        }
+
+        .grid-cell.revealed {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(1.2);
+            transition: all 0.6s ease;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background-color: var(--card-bg);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 30px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+            position: relative;
+            animation: modalIn 0.3s ease;
+        }
+
+        @keyframes modalIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 15px;
+        }
+
+        .modal-header h2 {
+            color: var(--primary-color);
+            font-size: 1.5rem;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #64748b;
+        }
+
+        .close-btn:hover { color: var(--danger-color); }
+
+        /* Form Controls */
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 6px;
+            font-size: 0.95rem;
+        }
+
+        input[type="text"], textarea, select {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus, textarea:focus, select:focus {
+            border-color: var(--primary-color);
+        }
+
+        textarea { resize: vertical; min-height: 80px; }
+
+        /* Question Modal Elements */
+        .question-text {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        .options-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .option-item {
+            padding: 12px 16px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .option-item:hover {
+            border-color: var(--primary-color);
+            background-color: #f8fafc;
+        }
+
+        .option-item.selected {
+            border-color: var(--primary-color);
+            background-color: #e0e7ff;
+            color: var(--primary-color);
+        }
+
+        .feedback-msg {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: 600;
+            text-align: center;
+            display: none;
+        }
+
+        .feedback-msg.success { background-color: #d1fae5; color: #065f46; display: block; }
+        .feedback-msg.error { background-color: #fee2e2; color: #991b1b; display: block; }
+
+        /* Question Manager Table/List */
+        .q-manager-item {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 12px;
+            position: relative;
+        }
+
+        .q-manager-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        /* Confetti Effect */
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            top: 0;
+            opacity: 0.8;
+            animation: fall linear forwards;
+            z-index: 2000;
+        }
+
+        @keyframes fall {
+            to {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+
+        /* Startup prompt screen */
+        .startup-screen {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 3000;
+            justify-content: center;
+            align-items: center;
+        }
+        .startup-box {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1 id="displayTitle">Lật mở bức tranh bí mật</h1>
+        <p class="instructions" id="displayInstructions">Trả lời đúng các câu hỏi để khám phá bức tranh ẩn phía sau!</p>
+    </header>
+
+    <div class="control-bar">
+        <button class="btn" onclick="openSettings()">⚙️ Cài đặt</button>
+        <button class="btn btn-secondary" onclick="resetGame()">🔄 Chơi lại</button>
+        <button class="btn btn-secondary" onclick="toggleFullScreen()">⛶ Toàn màn hình</button>
+        <button class="btn btn-secondary" onclick="exportJSON()">📥 Xuất JSON</button>
+        <button class="btn btn-secondary" onclick="triggerImport()">📤 Nhập JSON</button>
+        <input type="file" id="importFile" style="display:none" accept=".json" onchange="importJSON(event)">
+    </div>
+
+    <div class="game-container" id="gameContainer">
+        <div class="secret-image-wrapper">
+            <img id="secretImg" src="" alt="Bức tranh bí mật">
+        </div>
+        <div class="grid-overlay" id="gridOverlay"></div>
+    </div>
+
+    <!-- Startup Resume Modal -->
+    <div class="startup-screen" id="startupScreen">
+        <div class="startup-box">
+            <h2>Khôi phục phiên làm việc</h2>
+            <p style="margin: 15px 0; color: #64748b;">Hệ thống phát hiện dữ liệu từ phiên làm việc trước.</p>
+            <div style="display: flex; gap: 10px; justify-content: center;">
+                <button class="btn" onclick="resumeSession()">Tiếp tục phiên trước</button>
+                <button class="btn btn-secondary" onclick="startNewSession()">Bắt đầu trò chơi mới</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Question Modal -->
+    <div class="modal" id="questionModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalQTitle">Câu hỏi số 1</h2>
+                <button class="close-btn" onclick="closeQuestionModal()">&times;</button>
+            </div>
+            <div class="question-text" id="modalQContent">Nội dung câu hỏi ở đây...</div>
+            
+            <div id="answerArea">
+                <!-- Dynamic based on question type -->
+            </div>
+
+            <div class="feedback-msg" id="feedbackMsg"></div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;" id="questionActions">
+                <!-- Action Buttons -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal" id="settingsModal">
+        <div class="modal-content" style="max-width: 700px;">
+            <div class="modal-header">
+                <h2>Cài đặt trò chơi</h2>
+                <button class="close-btn" onclick="closeSettings()">&times;</button>
+            </div>
+
+            <div class="form-group">
+                <label>Tên trò chơi:</label>
+                <input type="text" id="inputGameTitle" value="Lật mở bức tranh bí mật">
+            </div>
+
+            <div class="form-group">
+                <label>Dòng hướng dẫn:</label>
+                <input type="text" id="inputInstructions" value="Trả lời đúng các câu hỏi để khám phá bức tranh ẩn phía sau!">
+            </div>
+
+            <div class="form-group">
+                <label>Lời chúc khi hoàn thành:</label>
+                <input type="text" id="inputCongrats" value="Chúc mừng bạn đã khám phá thành công bức tranh bí mật!">
+            </div>
+
+            <div class="form-group">
+                <label>Hình thức chấm điểm:</label>
+                <select id="inputGradingMode">
+                    <option value="auto">Kiểm tra tự động (Nhập đáp án / Trắc nghiệm)</option>
+                    <option value="manual">Tự đánh giá (Giáo viên bấm Đúng / Sai)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Bức ảnh bí mật:</label>
+                <input type="file" id="inputImageFile" accept="image/*" onchange="handleImageUpload(event)">
+                <div style="margin-top: 10px;">
+                    <img id="imgPreview" src="" style="max-height: 100px; border-radius: 6px; display: none;">
+                </div>
+            </div>
+
+            <hr style="margin: 20px 0; border: 0; border-top: 1px solid var(--border-color);">
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3>Quản lý câu hỏi</h3>
+                <button class="btn" onclick="addQuestion()" style="padding: 6px 12px; font-size: 0.9rem;">+ Thêm câu hỏi</button>
+            </div>
+
+            <div id="questionsManagerList">
+                <!-- Dynamic questions list for editing -->
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 25px;">
+                <button class="btn btn-secondary" onclick="closeSettings()">Hủy</button>
+                <button class="btn btn-success" onclick="saveSettings()">Lưu cài đặt</button>
+                <button class="btn btn-danger" onclick="confirmClearData()" style="margin-right: auto;">🗑️ Xóa toàn bộ dữ liệu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Complete Modal -->
+    <div class="modal" id="completeModal">
+        <div class="modal-content" style="text-align: center;">
+            <h2 id="congratsTitle" style="color: var(--success-color); margin-bottom: 15px;">🎉 Xuất sắc!</h2>
+            <p id="congratsText" style="font-size: 1.1rem; margin-bottom: 25px;"></p>
+            <button class="btn" onclick="closeCompleteModal()" style="margin: 0 auto;">Chơi lại ngay</button>
+        </div>
+    </div>
+
+<script>
+    // Default Data
+    let gameData = {
+        title: "Lật mở bức tranh bí mật",
+        instructions: "Trả lời đúng các câu hỏi để khám phá bức tranh ẩn phía sau!",
+        congrats: "Chúc mừng bạn đã khám phá thành công bức tranh bí mật!",
+        gradingMode: "auto",
+        image: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='500' viewBox='0 0 800 500'><rect width='800' height='500' fill='%234f46e5'/><text x='400' y='250' font-size='40' fill='white' text-anchor='middle' font-family='sans-serif'>Bức tranh mặc định</text></svg>",
+        questions: [
+            { id: 1, type: "text", question: "Thủ đô của Việt Nam là gì?", answers: ["Hà Nội", "Ha Noi", "hà nội"], options: [], correctOpt: 0 },
+            { id: 2, type: "text", question: "2 + 3 bằng mấy?", answers: ["5"], options: [], correctOpt: 0 },
+            { id: 3, type: "multiple", question: "Đâu là hành tinh lớn nhất hệ Mặt Trời?", answers: ["Mộc tinh"], options: ["Hỏa tinh", "Mộc tinh", "Thổ tinh", "Kim tinh"], correctOpt: 1 },
+            { id: 4, type: "text", question: "Con vật nào được gọi là chúa sơn lâm?", answers: ["Hổ", "Sư tử", "con hổ"], options: [], correctOpt: 0 }
+        ],
+        revealedCells: []
+    };
+
+    let activeCellId = null;
+
+    // Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+        const saved = localStorage.getItem('secret_image_game_data');
+        if (saved) {
+            document.getElementById('startupScreen').style.display = 'flex';
+        } else {
+            initGame();
+        }
+    });
+
+    function resumeSession() {
+        try {
+            const saved = localStorage.getItem('secret_image_game_data');
+            if (saved) gameData = JSON.parse(saved);
+        } catch(e) { console.error(e); }
+        document.getElementById('startupScreen').style.display = 'none';
+        initGame();
+    }
+
+    function startNewSession() {
+        localStorage.removeItem('secret_image_game_data');
+        document.getElementById('startupScreen').style.display = 'none';
+        initGame();
+    }
+
+    function saveToLocalStorage() {
+        localStorage.setItem('secret_image_game_data', JSON.stringify(gameData));
+    }
+
+    function initGame() {
+        document.getElementById('displayTitle').innerText = gameData.title;
+        document.getElementById('displayInstructions').innerText = gameData.instructions;
+        document.getElementById('secretImg').src = gameData.image;
+        buildGrid();
+    }
+
+    function buildGrid() {
+        const grid = document.getElementById('gridOverlay');
+        grid.innerHTML = '';
+        const totalQ = gameData.questions.length;
+        
+        // Calculate smart rows and cols
+        let cols = Math.ceil(Math.sqrt(totalQ * (16/9)));
+        if(cols < 2) cols = 2;
+        let rows = Math.ceil(totalQ / cols);
+        
+        grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+        grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+
+        gameData.questions.forEach((q, index) => {
+            const cell = document.createElement('div');
+            cell.className = 'grid-cell';
+            cell.innerText = index + 1;
+            if (gameData.revealedCells.includes(q.id)) {
+                cell.classList.add('revealed');
+            }
+            cell.onclick = () => openQuestionModal(q.id);
+            grid.appendChild(cell);
+        });
+    }
+
+    // Question Interaction
+    function openQuestionModal(qId) {
+        activeCellId = qId;
+        const q = gameData.questions.find(item => item.id === qId);
+        if(!q) return;
+
+        document.getElementById('modalQTitle').innerText = `Câu hỏi số ${gameData.questions.indexOf(q) + 1}`;
+        document.getElementById('modalQContent').innerText = q.question;
+        
+        const ansArea = document.getElementById('answerArea');
+        ansArea.innerHTML = '';
+        document.getElementById('feedbackMsg').className = 'feedback-msg';
+        document.getElementById('feedbackMsg').innerText = '';
+
+        if (gameData.gradingMode === 'manual') {
+            ansArea.innerHTML = `<p style="font-style:italic; color:#64748b;">(Chế độ chấm điểm thủ công: Giáo viên tự đánh giá câu trả lời của học sinh)</p>`;
+            document.getElementById('questionActions').innerHTML = `
+                <button class="btn btn-success" onclick="manualGrade(true)">Đúng (Mở ô)</button>
+                <button class="btn btn-danger" onclick="manualGrade(false)">Sai</button>
+                <button class="btn btn-secondary" onclick="closeQuestionModal()">Đóng</button>
+            `;
+        } else {
+            if (q.type === 'multiple' && q.options && q.options.length > 0) {
+                let html = '<div class="options-list">';
+                q.options.forEach((opt, idx) => {
+                    html += `<div class="option-item" onclick="selectOption(this, ${idx})">${String.fromCharCode(65 + idx)}. ${opt}</div>`;
+                });
+                html += '</div>';
+                ansArea.innerHTML = html;
+            } else {
+                ansArea.innerHTML = `
+                    <div class="form-group">
+                        <input type="text" id="userInputAnswer" placeholder="Nhập câu trả lời của bạn..." onkeydown="if(event.key === 'Enter') checkAutoAnswer()">
+                    </div>
+                `;
+            }
+
+            document.getElementById('questionActions').innerHTML = `
+                <button class="btn" onclick="checkAutoAnswer()">Kiểm tra đáp án</button>
+                <button class="btn btn-secondary" onclick="closeQuestionModal()">Đóng</button>
+            `;
+        }
+
+        document.getElementById('questionModal').classList.add('active');
+    }
+
+    let selectedOptionIndex = null;
+    function selectOption(el, idx) {
+        document.querySelectorAll('.option-item').forEach(item => item.classList.remove('selected'));
+        el.classList.add('selected');
+        selectedOptionIndex = idx;
+    }
+
+    function manualGrade(isCorrect) {
+        const feedback = document.getElementById('feedbackMsg');
+        if (isCorrect) {
+            feedback.className = 'feedback-msg success';
+            feedback.innerText = 'Chính xác! Ô đã được mở.';
+            setTimeout(() => {
+                revealCell(activeCellId);
+                closeQuestionModal();
+            }, 1000);
+        } else {
+            feedback.className = 'feedback-msg error';
+            feedback.innerText = 'Chưa chính xác. Thử lại lần sau nhé!';
+            setTimeout(() => closeQuestionModal(), 1200);
+        }
+    }
+
+    function checkAutoAnswer() {
+        const q = gameData.questions.find(item => item.id === activeCellId);
+        const feedback = document.getElementById('feedbackMsg');
+        let isCorrect = false;
+
+        if (q.type === 'multiple' && q.options && q.options.length > 0) {
+            if (selectedOptionIndex === null) {
+                feedback.className = 'feedback-msg error';
+                feedback.innerText = 'Vui lòng chọn một đáp án!';
+                return;
+            }
+            if (selectedOptionIndex === q.correctOpt) {
+                isCorrect = true;
+            }
+            selectedOptionIndex = null;
+        } else {
+            const userAns = document.getElementById('userInputAnswer').value.trim().toLowerCase();
+            if (!userAns) return;
+            
+            // Check against array of answers separated by |
+            isCorrect = q.answers.some(ans => ans.trim().toLowerCase() === userAns);
+        }
+
+        if (isCorrect) {
+            feedback.className = 'feedback-msg success';
+            feedback.innerText = 'Chính xác! Tuyệt vời!';
+            setTimeout(() => {
+                revealCell(activeCellId);
+                closeQuestionModal();
+            }, 1000);
+        } else {
+            feedback.className = 'feedback-msg error';
+            feedback.innerText = 'Chưa chính xác, hãy suy nghĩ thêm nhé!';
+        }
+    }
+
+    function revealCell(qId) {
+        if (!gameData.revealedCells.includes(qId)) {
+            gameData.revealedCells.push(qId);
+            saveToLocalStorage();
+            buildGrid();
+            checkGameCompletion();
+        }
+    }
+
+    function checkGameCompletion() {
+        if (gameData.revealedCells.length === gameData.questions.length) {
+            document.getElementById('congratsText').innerText = gameData.congrats;
+            setTimeout(() => {
+                document.getElementById('completeModal').classList.add('active');
+                launchConfetti();
+            }, 500);
+        }
+    }
+
+    function closeQuestionModal() {
+        document.getElementById('questionModal').classList.remove('active');
+        activeCellId = null;
+        selectedOptionIndex = null;
+    }
+
+    function closeCompleteModal() {
+        document.getElementById('completeModal').classList.remove('active');
+        resetGame();
+    }
+
+    // Settings Management
+    function openSettings() {
+        document.getElementById('inputGameTitle').value = gameData.title;
+        document.getElementById('inputInstructions').value = gameData.instructions;
+        document.getElementById('inputCongrats').value = gameData.congrats;
+        document.getElementById('inputGradingMode').value = gameData.gradingMode;
+        
+        if (gameData.image) {
+            const prev = document.getElementById('imgPreview');
+            prev.src = gameData.image;
+            prev.style.display = 'block';
+        }
+
+        renderQuestionsManager();
+        document.getElementById('settingsModal').classList.add('active');
+    }
+
+    function closeSettings() {
+        document.getElementById('settingsModal').classList.remove('active');
+    }
+
+    function handleImageUpload(event) {
+        const file = event.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                gameData.image = e.target.result;
+                const prev = document.getElementById('imgPreview');
+                prev.src = gameData.image;
+                prev.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        }
+    }
+
+    function renderQuestionsManager() {
+        const container = document.getElementById('questionsManagerList');
+        container.innerHTML = '';
+
+        gameData.questions.forEach((q, index) => {
+            let optionsHtml = '';
+            if(q.type === 'multiple') {
+                optionsHtml = `
+                    <div style="margin-top: 8px;">
+                        <label style="font-size:0.85rem">Các đáp án (Mỗi dòng 1 đáp án hoặc chọn đúng bên dưới):</label>
+                        <input type="text" value="${q.options ? q.options.join('|') : ''}" onchange="updateQOptions(${q.id}, this.value)" placeholder="Đáp án A|Đáp án B|Đáp án C">
+                    </div>
+                `;
+            }
+
+            const item = document.createElement('div');
+            item.className = 'q-manager-item';
+            item.innerHTML = `
+                <div class="q-manager-header">
+                    <strong>Câu ${index + 1}</strong>
+                    <div style="display:flex; gap: 5px;">
+                        <select onchange="updateQType(${q.id}, this.value)" style="padding: 4px; font-size:0.85rem;">
+                            <option value="text" ${q.type==='text'?'selected':''}>Nhập đáp án</option>
+                            <option value="multiple" ${q.type==='multiple'?'selected':''}>Trắc nghiệm</option>
+                        </select>
+                        <button class="btn btn-danger" onclick="deleteQuestion(${q.id})" style="padding: 4px 8px; font-size:0.85rem;">Xóa</button>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:8px;">
+                    <textarea onchange="updateQContent(${q.id}, this.value)" placeholder="Nội dung câu hỏi...">${q.question}</textarea>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <input type="text" value="${q.answers ? q.answers.join('|') : ''}" onchange="updateQAnswers(${q.id}, this.value)" placeholder="Đáp án đúng (phân cách bằng dấu |)">
+                </div>
+                ${optionsHtml}
+            `;
+            container.appendChild(item);
+        });
+    }
+
+    function addQuestion() {
+        const newId = gameData.questions.length > 0 ? Math.max(...gameData.questions.map(q => q.id)) + 1 : 1;
+        gameData.questions.push({
+            id: newId,
+            type: "text",
+            question: "Câu hỏi mới...",
+            answers: ["Đáp án"],
+            options: [],
+            correctOpt: 0
+        });
+        renderQuestionsManager();
+    }
+
+    function deleteQuestion(id) {
+        if(gameData.questions.length <= 1) {
+            alert("Trò chơi phải có ít nhất một câu hỏi!");
+            return;
+        }
+        gameData.questions = gameData.questions.filter(q => q.id !== id);
+        renderQuestionsManager();
+    }
+
+    function updateQContent(id, val) {
+        const q = gameData.questions.find(item => item.id === id);
+        if(q) q.question = val;
+    }
+
+    function updateQAnswers(id, val) {
+        const q = gameData.questions.find(item => item.id === id);
+        if(q) q.answers = val.split('|').map(s => s.trim());
+    }
+
+    function updateQType(id, val) {
+        const q = gameData.questions.find(item => item.id === id);
+        if(q) {
+            q.type = val;
+            if(val === 'multiple' && (!q.options || q.options.length === 0)) {
+                q.options = ["Lựa chọn A", "Lựa chọn B", "Lựa chọn C", "Lựa chọn D"];
+            }
+            renderQuestionsManager();
+        }
+    }
+
+    function updateQOptions(id, val) {
+        const q = gameData.questions.find(item => item.id === id);
+        if(q) {
+            q.options = val.split('|').map(s => s.trim());
+        }
+    }
+
+    function saveSettings() {
+        gameData.title = document.getElementById('inputGameTitle').value;
+        gameData.instructions = document.getElementById('inputInstructions').value;
+        gameData.congrats = document.getElementById('inputCongrats').value;
+        gameData.gradingMode = document.getElementById('inputGradingMode').value;
+        
+        saveToLocalStorage();
+        initGame();
+        closeSettings();
+    }
+
+    function resetGame() {
+        gameData.revealedCells = [];
+        saveToLocalStorage();
+        initGame();
+    }
+
+    function confirmClearData() {
+        if(confirm("Bạn có chắc chắn muốn xóa toàn bộ dữ liệu và đưa về mặc định?")) {
+            localStorage.removeItem('secret_image_game_data');
+            location.reload();
+        }
+    }
+
+    // JSON Export / Import
+    function exportJSON() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(gameData, null, 2));
+        const downloadAnchor = document.createElement('a');
+        downloadAnchor.setAttribute("href", dataStr);
+        downloadAnchor.setAttribute("download", "cau-hinh-lat-mo-tranh.json");
+        document.body.appendChild(downloadAnchor);
+        downloadAnchor.click();
+        downloadAnchor.remove();
+    }
+
+    function triggerImport() {
+        document.getElementById('importFile').click();
+    }
+
+    function importJSON(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if(imported && imported.questions && imported.image) {
+                    if(confirm("Dữ liệu mới sẽ ghi đè cấu hình hiện tại. Bạn có chắc chắn không?")) {
+                        gameData = imported;
+                        gameData.revealedCells = [];
+                        saveToLocalStorage();
+                        initGame();
+                        alert("Nhập cấu hình thành công!");
+                    }
+                } else {
+                    alert("File cấu hình không hợp lệ!");
+                }
+            } catch(err) {
+                alert("Lỗi đọc file JSON!");
+            }
+        };
+        reader.readAsText(file);
+        event.target.value = '';
+    }
+
+    // Fullscreen utility
+    function toggleFullScreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(err => {
+                alert(`Không thể bật chế độ toàn màn hình: ${err.message}`);
+            });
+        } else {
+            if (document.exitFullscreen) {
+                document.exitFullscreen();
+            }
+        }
+    }
+
+    // Confetti generator function
+    function launchConfetti() {
+        const colors = ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#3b82f6'];
+        for (let i = 0; i < 70; i++) {
+            const confetti = document.createElement('div');
+            confetti.className = 'confetti';
+            confetti.style.left = Math.random() * 100 + 'vw';
+            confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            confetti.style.animationDuration = (Math.random() * 2 + 1.5) + 's';
+            confetti.style.transform = `rotate(${Math.random() * 360}deg)`;
+            document.body.appendChild(confetti);
+            setTimeout(() => confetti.remove(), 4000);
+        }
+    }
+</script>
+</body>
+</html>
